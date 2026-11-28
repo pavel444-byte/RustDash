@@ -1,0 +1,36 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091",
+    "mac": "2.2091",
+    "ios": "2.2091"
+  },
+  "version": "v1.0.0",
+  "id": "pavel444-byte.rustdash",
+  "name": "RustDash Private Server",
+  "developer": "pavel444-byte",
+  "description": "Connect to a Geometry Dash private server with a local save profile for each server.",
+  "early-load": true,
+  "tags": [
+    "online",
+    "gdps"
+  ],
+  "links": {
+    "source": "https://github.com/pavel444-byte/RustDash"
+  },
+  "settings": {
+    "server-url": {
+      "name": "Server URL",
+      "type": "string",
+      "default": "",
+      "requires-restart": true,
+      "description": "Use https://your-server.example/database or http://127.0.0.1:8080/database. Leave blank to use the official server."
+    }
+  },
+  "resources": {
+    "files": [
+      "resources/THIRD_PARTY_NOTICES.txt"
+    ]
+  }
+}

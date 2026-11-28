@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!docker/
+!docker/**
+!server/
+!server/**
+server/.git*
+server/README.md
+server/_updates/
+server/data/
+server/tools/logs/

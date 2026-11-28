@@ -1,0 +1,41 @@
+name: Geode mod
+
+on:
+  push:
+    paths: ['mod/**', '.github/workflows/geode.yml']
+  pull_request:
+    paths: ['mod/**', '.github/workflows/geode.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: Win64, runner: windows-2025 }
+          - { target: MacOS, runner: macos-15 }
+          - { target: iOS, runner: macos-15 }
+          - { target: Android64, runner: ubuntu-24.04 }
+          - { target: Android32, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: geode-sdk/build-geode-mod@dce36b35e1c3d9d8af92347760b12eba3caf4004
+        id: geode
+        with:
+          path: mod
+          target: ${{ matrix.target }}
+          sdk: given
+          cli: v4.0.2
+          bindings-ref: c57a04196973bb9840df17de2bed48ec4ef7b3e6
+          ccache-variant: ''
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rustdash-${{ matrix.target }}
+          path: ${{ steps.geode.outputs.build-output }}/*.geode
+          if-no-files-found: error

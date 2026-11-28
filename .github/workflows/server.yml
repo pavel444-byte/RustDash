@@ -1,0 +1,41 @@
+name: Docker server
+
+on:
+  push:
+    paths-ignore: ['mod/**', 'dist/**', 'README.md']
+  pull_request:
+    paths-ignore: ['mod/**', 'dist/**', 'README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mariadb]
+    env:
+      GDPS_DB_PASSWORD: disposable-ci-password
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start test server
+        run: |
+          if [ "${{ matrix.database }}" = mariadb ]; then
+            docker compose -f compose.yaml -f compose.mariadb.yaml up --build -d --wait
+          else
+            docker compose up --build -d --wait
+          fi
+      - name: Lint PHP
+        run: docker compose exec -T gdps sh -ec 'find /srv/gdps /opt/gdps -type f -name "*.php" -print0 | xargs -0 -n 1 php -l'
+      - name: Test game protocol
+        run: python3 scripts/smoke.py
+      - name: Test URL routing
+        run: |
+          g++ -std=c++23 -Wall -Wextra -Werror mod/src/ServerUrl.cpp scripts/mod-url-test.cpp -o /tmp/gdps-url-test
+          /tmp/gdps-url-test
+      - name: Show application logs
+        if: failure()
+        run: docker compose logs gdps

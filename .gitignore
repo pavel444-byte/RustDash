@@ -1,0 +1,6 @@
+.env
+/mod/build*/
+/mod/.geode/
+/mod/*.geode
+/server/data/*.sqlite*
+/__pycache__/
