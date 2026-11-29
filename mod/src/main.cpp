@@ -1,21 +1,25 @@
 #include "ServerUrl.hpp"
 #include "HubBrowser.hpp"
 #include "ServerManager.hpp"
+#include "SaveProfiles.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/loader/Dirs.hpp>
 #include <Geode/modify/CCHttpClient.hpp>
 #include <Geode/modify/GManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/utils/crypto.hpp>
 
 #include <atomic>
+#include <exception>
 
 using namespace geode::prelude;
 
 namespace {
     struct ServerProfile {
         std::string url;
-        std::string savePrefix;
+        std::string savePath;
+        bool storageReady = false;
     };
 
     ServerProfile const& profile() {
@@ -23,13 +27,24 @@ namespace {
             auto const& address = rustdash::runningServer();
             if (address.empty()) return ServerProfile{};
             auto fingerprint = geode::sha256(address).toString().substr(0, 24);
-            return ServerProfile{address, "RustDash-" + fingerprint + "-"};
+            ServerProfile profile{address, rustdash::profileSavePrefix(fingerprint)};
+            try {
+                rustdash::prepareSaveProfile(geode::dirs::getSaveDir().native(), fingerprint);
+                profile.storageReady = true;
+            } catch (std::exception const& error) {
+                log::error("Could not prepare the RustDash save folder: {}", error.what());
+            }
+            return profile;
         }();
         return selected;
     }
 
     std::atomic_flag accountSaveIsolated;
     std::atomic_flag levelSaveIsolated;
+
+    std::atomic_flag& saveIsolated(rustdash::SaveKind kind) {
+        return kind == rustdash::SaveKind::Account ? accountSaveIsolated : levelSaveIsolated;
+    }
 }
 
 bool rustdash::privateSaveReady() {
@@ -39,16 +54,46 @@ bool rustdash::privateSaveReady() {
 class $modify(RustDashSaves, GManager) {
     void setup() {
         auto const& selected = profile();
-        if (!selected.url.empty() && !m_setup) {
-            if (m_fileName == "CCGameManager" || m_fileName == "CCGameManager.dat") {
-                m_fileName.insert(0, selected.savePrefix);
-                accountSaveIsolated.test_and_set();
-            } else if (m_fileName == "CCLocalLevels" || m_fileName == "CCLocalLevels.dat") {
-                m_fileName.insert(0, selected.savePrefix);
-                levelSaveIsolated.test_and_set();
+        auto file = rustdash::geometryDashSave(m_fileName);
+        if (selected.url.empty() || m_setup || !file) {
+            return GManager::setup();
+        }
+        m_fileName = selected.savePath + std::string(file->name);
+        GManager::setup();
+        if (selected.storageReady) saveIsolated(file->kind).test_and_set();
+    }
+
+    void loadDataFromFile(std::string const& filename) {
+        auto const& selected = profile();
+        auto file = rustdash::geometryDashSave(filename);
+        if (selected.url.empty() || !file) {
+            return GManager::loadDataFromFile(filename);
+        }
+        if (!selected.storageReady) {
+            firstLoad();
+            return;
+        }
+
+        auto path = selected.savePath + std::string(file->name);
+        auto managerFile = rustdash::geometryDashSave(m_fileName);
+        if (managerFile && managerFile->kind == file->kind) {
+            m_fileName = selected.savePath + std::string(managerFile->name);
+        }
+        GManager::loadDataFromFile(path);
+        if (managerFile && managerFile->kind == file->kind) saveIsolated(file->kind).test_and_set();
+    }
+
+    bool save(bool async) {
+        auto const& selected = profile();
+        auto file = rustdash::geometryDashSave(m_fileName);
+        if (!selected.url.empty() && file) {
+            // Saving before a private profile has loaded could copy official account data.
+            if (!selected.storageReady || !saveIsolated(file->kind).test()) return false;
+            if (!m_fileName.starts_with(selected.savePath)) {
+                m_fileName = selected.savePath + std::string(file->name);
             }
         }
-        GManager::setup();
+        return GManager::save(async);
     }
 };
 

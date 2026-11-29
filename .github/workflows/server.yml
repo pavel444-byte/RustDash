@@ -24,10 +24,14 @@ jobs:
         run: docker compose up --build -d --wait
       - name: Test 2.2091 and persistent storage
         run: python3 scripts/smoke.py --modern --restart
-      - name: Test URL routing
+      - name: Test URL routing and private save migration
         run: |
           g++ -std=c++23 -Wall -Wextra -Werror mod/src/ServerUrl.cpp scripts/mod-url-test.cpp -o /tmp/gdps-url-test
           /tmp/gdps-url-test
+          g++ -std=c++23 -Wall -Wextra -Werror -pthread mod/src/SaveProfiles.cpp scripts/mod-save-profile-test.cpp -o /tmp/gdps-save-test
+          save_fixture="$(mktemp -d)"
+          trap 'rm -rf "$save_fixture"' EXIT
+          /tmp/gdps-save-test "$save_fixture"
       - name: Show application logs
         if: failure()
         run: docker compose logs gdps

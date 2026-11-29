@@ -8,7 +8,7 @@ else()
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64")
 endif()
 
-project(RustDashMod VERSION 1.2.0 LANGUAGES CXX)
+project(RustDashMod VERSION 1.3.0 LANGUAGES CXX)
 set(FMT_MODULE OFF CACHE BOOL "Build the fmt C++ module")
 
 if(NOT DEFINED ENV{GEODE_SDK})
@@ -20,6 +20,7 @@ add_library(${PROJECT_NAME} SHARED
     src/ServerUrl.cpp
     src/HubBrowser.cpp
     src/ServerManager.cpp
+    src/SaveProfiles.cpp
 )
 add_subdirectory("$ENV{GEODE_SDK}" "${CMAKE_CURRENT_BINARY_DIR}/geode")
 setup_geode_mod(${PROJECT_NAME})

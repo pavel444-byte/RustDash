@@ -15,12 +15,14 @@ For a weekend or small private server, use the [free Railway deployment](docs/ho
 
 ### Connect with Geode
 
-1. Install [Geode 6.0.0](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) for Geometry Dash **2.2091** and the [RustDash 1.2.0 package](dist/rustdash.geode). The package contains Windows x64 and Android 32/64-bit builds.
+1. Install [Geode 6.0.0](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) for Geometry Dash **2.2091** and the [RustDash 1.3.0 package](dist/rustdash.geode). The package contains Windows x64 and Android 32/64-bit builds.
 2. Open **GDPS** on the main menu. The RustDash address is prefilled and appears in the saved list. Use **Paste** and **Add** to save another address. **Edit** lets you rename, change an address, or remove a saved entry.
 3. Choose **Join** and confirm the restart. You can also join from **Hub** on the main menu. Create an account or sign in for that server. Each address gets separate local saves.
 4. Use **Log Out** in the manager or **Log Out of GDPS** in the mod settings to restart on the official server. You can rejoin the saved server and continue with the same private profile.
 
 The mod accepts HTTPS and local HTTP addresses. Server selection is local to your installation. Adding your server to the public directory requires listing it through [GDPS Hub](https://www.gdpshub.com/).
+
+Each private profile keeps its local account, progress, created levels, and save backups in `RustDash/<server-id>/` inside the Geometry Dash save directory. On the first launch with a private profile selected, RustDash imports that server's prefixed saves from earlier versions and leaves the original files available as backups. Logging out switches back to Geometry Dash's standard save files.
 
 ### Configuration
 
