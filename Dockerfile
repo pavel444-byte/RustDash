@@ -3,9 +3,7 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY server/sqlite.sql server/sqlite.sql
 COPY src/ src/
-RUN --mount=type=secret,id=cargo_ca \
-    if [ -f /run/secrets/cargo_ca ]; then export CARGO_HTTP_CAINFO=/run/secrets/cargo_ca; fi; \
-    cargo build --release --locked
+RUN cargo build --release --locked
 
 FROM alpine:3.24
 RUN addgroup -g 10001 gdps && adduser -D -H -u 10001 -G gdps gdps \
