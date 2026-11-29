@@ -59,8 +59,10 @@ if(!empty($_POST["userhere"]) AND !empty($_POST["passhere"]) AND !empty($_POST["
 	if(!is_numeric($levelID)){ //checking if the level id is numeric due to possible exploits
 		exit("Invalid levelID");
 	}
-	//TODO: move all file_get_contents calls like this to a separate function
-	$levelString = file_get_contents("../data/levels/$levelID");
+	$levelString = $levelInfo["levelString"];
+	if ($levelString === "") {
+		$levelString = file_get_contents("../data/levels/$levelID");
+	}
 	$seed2 = base64_encode(XORCipher::cipher(GenerateHash::genSeed2noXor($levelString),41274));
 	$accountID = explode(",",$result)[0];
 	$gjp = base64_encode(XORCipher::cipher($passtarg,37526));

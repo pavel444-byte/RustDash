@@ -1,4 +1,6 @@
 .env
+/target/
+/data/
 /mod/build*/
 /mod/.geode/
 /mod/*.geode

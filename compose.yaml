@@ -7,18 +7,13 @@ services:
     ports:
       - "${GDPS_BIND:-127.0.0.1}:${GDPS_PORT:-8080}:8080"
     environment:
+      GDPS_REQUIRE_MOUNT: "1"
       GDPS_PUBLIC_URL: ${GDPS_PUBLIC_URL:-}
       GDPS_TRUSTED_PROXY: ${GDPS_TRUSTED_PROXY:-}
       GDPS_AUTH_CACHE: ${GDPS_AUTH_CACHE:-1}
-      GDPS_DISCORD_ENABLED: ${GDPS_DISCORD_ENABLED:-0}
-      GDPS_DISCORD_SECRET: ${GDPS_DISCORD_SECRET:-}
-      GDPS_DISCORD_BOT_TOKEN: ${GDPS_DISCORD_BOT_TOKEN:-}
       GDPS_WORKERS: ${GDPS_WORKERS:-4}
-      GDPS_OPERATOR_PASSWORD: ${GDPS_OPERATOR_PASSWORD:-}
     volumes:
       - gdps-data:/data
-    tmpfs:
-      - /tmp:mode=1777,size=96m
     read_only: true
     cap_drop:
       - ALL

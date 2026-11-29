@@ -1,4 +1,5 @@
 #include "ServerUrl.hpp"
+#include "HubBrowser.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCHttpClient.hpp>
@@ -94,9 +95,17 @@ class $modify(RustDashMenu, MenuLayer) {
         auto size = CCDirector::sharedDirector()->getWinSize();
         menu->setPosition({size.width - 40.f, size.height - 60.f});
         menu->addChild(button);
+        auto hub = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("Hub", 0.55f), this, menu_selector(RustDashMenu::onHub)
+        );
+        hub->setID("directory-button"_spr);
+        hub->setPosition({0.f, -28.f});
+        menu->addChild(hub);
         addChild(menu);
         return true;
     }
+
+    void onHub(CCObject*) { showHubBrowser(); }
 
     void onPrivateServer(CCObject*) {
         auto const& selected = profile();

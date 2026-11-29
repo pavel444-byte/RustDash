@@ -1,83 +1,76 @@
 # RustDash
 
-A Geometry Dash private server based on [Cvolton/GMDprivateServer](https://github.com/Cvolton/GMDprivateServer). The server uses PHP and the Geode mod uses C++23. The default Docker deployment runs Nginx, on-demand PHP-FPM, and SQLite in one container.
+RustDash is a Geometry Dash private server with a Rust backend, SQLite storage, and a Geode client mod. It uses the game protocol and storage schema from [Cvolton/GMDprivateServer](https://github.com/Cvolton/GMDprivateServer). The default Docker image runs one server process and needs one volume.
 
-## Start the server
-
-Start the server with Docker Engine 25+ and the Compose plugin.
+## Run with Docker
 
 ```sh
 docker compose up --build -d --wait
-```
-
-The dashboard is at `http://127.0.0.1:8080/dashboard/`, registration is at `/tools/account/registerAccount.php`, and the game API is at `http://127.0.0.1:8080/database`. The health endpoint checks the database and the level endpoint checks the game protocol.
-
-```sh
 curl -f http://127.0.0.1:8080/healthz
-curl -fsS -d 'gameVersion=22&type=4&page=0' http://127.0.0.1:8080/database/getGJLevels21.php
 ```
 
-The named volume `gdps-data` holds the database, level files, cloud saves, and tool logs. Back up the volume with the service stopped. `docker compose down` keeps it.
+Open `http://127.0.0.1:8080/` for the server page. The game API is `http://127.0.0.1:8080/database`. The named volume `gdps-data` holds accounts, level uploads, cloud saves, and any legacy data. Compose keeps it across restarts, image upgrades, and `docker compose down`. Keep the same Compose project name and avoid `docker compose down --volumes`.
 
-### Connect from Geode
+For a weekend or small private server, use the [free Railway deployment](docs/hosting.md#railway-free). For an existing Dokploy machine, follow the [Dokploy deployment](docs/hosting.md#dokploy).
 
-1. Install Geode **6.0.0** for Geometry Dash **2.2091**. Install the [Geode package for Windows x64 and Android 32/64-bit](dist/rustdash.geode). For other platforms, build from `mod/` or use a successful platform artifact from [GitHub Actions](https://github.com/pavel444-byte/RustDash/actions/workflows/geode.yml).
-2. In the mod settings, enter the game's API base URL and restart Geometry Dash. Use `http://127.0.0.1:8080/database` when the client and Docker run on the same device. For a different device on your network, enter the Docker host's private IP address.
-3. Register a GDPS account from the mod's **GDPS** menu or from the dashboard, then log in in-game. An empty **Server URL** returns to the official server after a restart. Each normalized server URL selects its own local save filenames.
+### Connect with Geode
 
-The mod implements its own server selection and request routing, inspired by [GDPS Hub](https://github.com/Kingminer7/GDPS-Hub). It switches the active account and save profile at startup. It requires no Server API or image-rendering mod dependencies.
+1. Install [Geode 6.0.0](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) for Geometry Dash **2.2091** and the [RustDash 1.1.0 package](dist/rustdash.geode). The package contains Windows x64 and Android 32/64-bit builds.
+2. Open the **Hub** button on the main menu to search the public directory and select a server. The **Website** button opens GDPS Hub in your browser. To connect to your own unlisted server, set **Server URL** in the mod settings to its game API base URL.
+3. Restart Geometry Dash to apply the selection, then register or sign in with an account for that server. Each server gets separate local saves. Clear **Server URL** and restart to return to the official server.
+
+The mod accepts HTTPS and local HTTP addresses. Server selection is local to your installation. Adding your server to the public directory requires listing it through [GDPS Hub](https://www.gdpshub.com/).
 
 ### Configuration
 
-Compose reads settings from the shell or a local `.env` file.
-
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `GDPS_BIND` | `127.0.0.1` | Host address to publish. Set `0.0.0.0` for LAN access. |
-| `GDPS_PORT` | `8080` | Host port. |
-| `GDPS_PUBLIC_URL` | Request origin | Canonical game API base URL, including `/database`, for cloud saves behind a proxy. |
-| `GDPS_TRUSTED_PROXY` | Empty | Exact proxy IP as seen by the container. Requests from that address may supply `X-Real-IP`. |
-| `GDPS_WORKERS` | `4` | Maximum PHP-FPM children. Idle workers exit after 15 seconds. |
-| `GDPS_AUTH_CACHE` | `1` | Cache successful credential checks in bounded shared memory. Use `0` to disable it. |
-| `GDPS_OPERATOR_PASSWORD` | Empty | Enable HTTP Basic access to maintenance, account linking, and remote level or song import/export tools. |
-| `GDPS_DISCORD_ENABLED` | `0` | Enable optional Discord integration with `GDPS_DISCORD_SECRET` and `GDPS_DISCORD_BOT_TOKEN`. |
+| `GDPS_BIND` | `127.0.0.1` | Host interface for Docker Compose. Use `0.0.0.0` to make the service available on your LAN. |
+| `GDPS_PORT` | `8080` | Host port for Docker Compose. |
+| `GDPS_PUBLIC_URL` | Request origin | Canonical game API URL, including `/database`, for cloud saves. Set this behind an HTTPS proxy. |
+| `GDPS_TRUSTED_PROXY` | Empty | Exact proxy IP accepted as a source of `X-Real-IP`. |
+| `GDPS_WORKERS` | `4` | SQLite connections and maximum concurrent database operations. |
+| `GDPS_AUTH_CACHE` | `1` | Cache successful credential checks in bounded memory. Set `0` to disable. |
+| `GDPS_REQUIRE_MOUNT` | Compose enables it | Refuse to start when the data directory lacks a mounted volume. Set to `1` for an individual container you deploy with persistent storage. |
 
-For a public server, terminate HTTPS at a reverse proxy, preserve the incoming Host header, and forward the client address as `X-Real-IP`. Set `GDPS_PUBLIC_URL=https://your-host.example/database`. The mod accepts HTTPS and local HTTP addresses.
+The binary also accepts `PORT`, `GDPS_LISTEN`, and `GDPS_DATA_DIR` when run directly. Use `cargo run --locked` with Rust 1.96+ for a local development server. The default data directory outside Docker is `./data`.
 
-SQLite starts with three daily quests. An operator can grant administrator permissions or schedule levels using the Docker CLI.
+Run operator commands inside the service container.
 
 ```sh
-docker compose exec gdps php /opt/gdps/operator.php admin YourUsername
-docker compose exec gdps php /opt/gdps/operator.php schedule event 42 '2026-12-01 00:00 UTC'
+docker compose exec gdps rustdash admin YourUsername
+docker compose exec gdps rustdash schedule daily 42 "$(date +%s)"
 ```
 
-Run upstream maintenance on demand with `docker compose exec gdps php /srv/gdps/tools/cron/cron.php`. Cvolton's maintenance includes an automatic leaderboard ban pass and cleanup.
+### Compatibility
 
-### MariaDB mode
+The native server handles registration and GJP/GJP2 authentication, backup and sync, profiles and leaderboards, level publishing and browsing, level leaderboards, ratings, comments, votes, lists, maps, gauntlets, timely levels, quests, chests, legacy direct messages, friends, blocks, follows, and reports. For 2.2091 it supports registration sessions, timed content status, and the newer level response fields. Group messaging threads, editor sound packs, and death-data services are outside the current implementation. The notifications endpoint returns an empty list.
 
-Use a separate Compose project for MariaDB so its level files and cloud saves have their own volume.
+Cvolton remains available for its PHP dashboard, tools, music integrations, and other original features. Run it alongside Rust for endpoints handled only by PHP.
+
+```sh
+docker compose -f compose.yaml -f compose.compat.yaml up --build -d --wait
+```
+
+Use `GDPS_OPERATOR_PASSWORD` to enable protected PHP tools. For all requests to use the original PHP implementation, run `docker compose -f compose.legacy.yaml up --build -d --wait`. Both configurations use the same volume as Rust if the Compose project name stays the same. The Rust server reads existing version-1 SQLite databases and opens legacy file-backed levels and plaintext saves. Keep a backup before an upgrade. Sites using the upstream encrypted-save option should verify and migrate those saves through PHP before switching to native requests.
+
+If your existing deployment uses MariaDB, keep the PHP container and database volume.
 
 ```sh
 GDPS_DB_PASSWORD='choose-a-password' GDPS_PORT=8081 docker compose \
   -p rustdash-mariadb -f compose.yaml -f compose.mariadb.yaml up --build -d --wait
 ```
 
-The MariaDB volume initializes from the upstream `server/database.sql`. For existing Cvolton data, apply any relevant upstream migrations in `server/_updates/`, then use `GDPS_DB_DRIVER=mysql`, `GDPS_DB_HOST`, `GDPS_DB_PORT`, `GDPS_DB_NAME`, `GDPS_DB_USER`, and `GDPS_DB_PASSWORD` on the app container. Mount the existing level and account data at `/data`, writable by UID 10001. SQLite and MariaDB use separate database files and have no automatic data conversion.
+### Verify
 
-## Coverage
+Run against a disposable test instance. The smoke test creates accounts, levels, and social activity. The restart option checks that the uploaded level and cloud save survive.
 
-The fork retains Cvolton's legacy and 2.2 protocol routes, including account and GJP/GJP2 authentication, level publishing and downloading, searches, lists, map packs, gauntlets, daily/weekly/event schedules, ratings, comments, voting, reports, profiles, leaderboards, friends, blocks, messages, backup/sync, chests, quests, custom songs, dashboard, moderation and maintenance tools. Upstream integrations that fetch third-party content depend on those services. Configure roles, content, and integrations for the features you want to use.
+```sh
+python3 scripts/smoke.py --modern --restart
+```
 
-`scripts/smoke.py` exercises the main flows over HTTP on a fresh instance. It creates sample accounts, a level, and social activity. `scripts/bench.py` measures the recent-level endpoint using HTTP keep-alive.
+`scripts/bench.py` measures the recent-level endpoint with HTTP keep-alive. For mod builds on other platforms, use [the Geode workflow](https://github.com/pavel444-byte/RustDash/actions/workflows/geode.yml), or install the [Geode SDK](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) and [Geode CLI](https://github.com/geode-sdk/cli/releases/tag/v4.0.2) and run `geode build --config Release` from `mod/`.
 
-## Measured resource use
+In the Linux amd64 Docker test, the Rust runtime image was about 13.2 MB uncompressed. The previous PHP runtime image was 73.7 MB. With about 5,000 synthetic levels, the Rust process used about 5 MiB of proportional resident memory after the list benchmark. These measurements exclude the build toolchain and level data from the image size.
 
-On the Linux amd64 test host, the SQLite runtime image measured **73.7 MB** uncompressed. Running the same app image with MariaDB added a **330.1 MB** database image. With roughly 5,000 synthetic level rows, the SQLite data directory used about **1.6 MiB**, and the MariaDB database directory used about **178 MiB**. These figures exclude Docker build caches. The fixture includes synthetic metadata and small smoke-test payloads.
-
-The running SQLite app used about **24 MiB** of proportional resident memory after startup. With MariaDB, the app used about **23 MiB** and the database process added about **128 MiB**. In two 1,000-request, single-client runs against the recent-level endpoint, median latency was **1.3–2.1 ms** on SQLite and **5.3–6.3 ms** on MariaDB. Both modes used the same synthetic data and HTTP keep-alive. A separate 440-request run used about **0.59 CPU-seconds** in the SQLite server processes and **2.22 CPU-seconds** across the MariaDB stack. Concurrency, write volume, and hardware affect these results.
-
-## Build the mod
-
-Install [Geode CLI](https://github.com/geode-sdk/cli/releases/tag/v4.0.2), the [Geode 6.0.0 SDK and binaries](https://github.com/geode-sdk/geode/releases/tag/v6.0.0), and the target platform's C++ toolchain. From `mod/`, run `geode build --config Release`. The GitHub workflow specifies the SDK, bindings revision, and build targets.
-
-The server fork in `server/` starts from [Cvolton revision 56665db](https://github.com/Cvolton/GMDprivateServer/tree/56665db25ed286d6f4204a70bf5b62c124ce8473) and retains [upstream's GPLv3 license](server/license.md) and [credits](server/README.md). The mod and original project code use the repository's [MIT license](LICENSE).
+The server schema and upstream PHP fork start from [Cvolton revision 56665db](https://github.com/Cvolton/GMDprivateServer/tree/56665db25ed286d6f4204a70bf5b62c124ce8473) and retain the [GPLv3 license](server/license.md) and [credits](server/README.md). The original Geode mod code uses the repository's [MIT license](LICENSE).

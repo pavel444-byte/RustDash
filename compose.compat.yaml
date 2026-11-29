@@ -1,0 +1,35 @@
+services:
+  gdps:
+    environment:
+      GDPS_LEGACY_URL: http://legacy:8080
+    depends_on:
+      legacy:
+        condition: service_healthy
+
+  legacy:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.php
+    image: rustdash:legacy
+    init: true
+    restart: unless-stopped
+    environment:
+      GDPS_PUBLIC_URL: ${GDPS_PUBLIC_URL:-}
+      GDPS_OPERATOR_PASSWORD: ${GDPS_OPERATOR_PASSWORD:-}
+      GDPS_DISCORD_ENABLED: ${GDPS_DISCORD_ENABLED:-0}
+      GDPS_DISCORD_SECRET: ${GDPS_DISCORD_SECRET:-}
+      GDPS_DISCORD_BOT_TOKEN: ${GDPS_DISCORD_BOT_TOKEN:-}
+      GDPS_WORKERS: ${GDPS_LEGACY_WORKERS:-2}
+    volumes:
+      - gdps-data:/data
+    tmpfs:
+      - /tmp:mode=1777,size=96m
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"

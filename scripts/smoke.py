@@ -7,12 +7,16 @@ import gzip
 import hashlib
 import re
 import secrets
+import subprocess
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("url", nargs="?", default="http://127.0.0.1:8080")
+parser.add_argument("--modern", action="store_true", help="test 2.2091 protocol additions")
+parser.add_argument("--restart", action="store_true", help="restart the current Compose project and verify saved data")
 args = parser.parse_args()
 root = args.url.rstrip("/")
 database = root + "/database/"
@@ -57,7 +61,15 @@ def register():
     name = "Smoke" + secrets.token_hex(4)
     password = secrets.token_hex(16)
     gjp2 = hashlib.sha1((password + "mI29fmAnxgTs").encode()).hexdigest()
-    expect("accounts/registerGJAccount.php", "1", userName=name, password=password, email=f"{name}@example.test")
+    params = dict(userName=name, password=password, email=f"{name}@example.test")
+    if args.modern:
+        params.update(binaryVersion=51, secret="Wmfv3899gc9")
+        expect("accounts/registerGJAccount.php", "-1", **params)
+        params["rsession"] = call("accounts/openedRegister.php", secret=params["secret"], binaryVersion=51)
+        assert re.fullmatch("[0-9a-f]{32}", params["rsession"]), params["rsession"]
+    expect("accounts/registerGJAccount.php", "1", **params)
+    if args.modern:
+        expect("accounts/registerGJAccount.php", "-1", **{**params, "userName": name + "2", "email": f"{name}2@example.test"})
     ids = call("accounts/loginGJAccount.php", userName=name, gjp2=gjp2, udid="SmokeDevice")
     assert re.fullmatch(r"[0-9]+,[0-9]+", ids), ids
     account_id, user_id = ids.split(",")
@@ -126,3 +138,37 @@ has("getGJRewards.php", "SaKuJ", **auth, chk="SaKuJ", udid="SmokeDevice", reward
 has("getGJChallenges.php", "SaKuJ", **auth, chk="SaKuJ", udid="SmokeDevice")
 expect("getGJDailyLevel.php", "-1", type=0)
 print("Accounts, scores, levels, likes, comments, lists, friends, messages, saves, rewards and quests passed.")
+
+if args.modern:
+    with urlopen(database + "tools/account/registerAccount.php", timeout=5) as response:
+        assert b"<form" in response.read()
+    version = dict(binaryVersion=51)
+    updated = record(call("downloadGJLevel22.php", levelID=level, **version))
+    assert updated["62"].isdecimal() and updated["63"].isdecimal(), updated
+    assert updated["4"] == payload
+    assert record(call("getGJLevelScores211.php", **auth, **version, levelID=level, percent=75, type=1))["3"] == "75"
+    assert record(call("getGJLevelScoresPlat.php", **auth, **version, levelID=level, time=12345, points=42, mode=1, type=1))["3"] == "42"
+    expect("followGJUser.php", "1", **auth, **version, targetAccountID=other["accountID"])
+    expect("getGJFollowing.php", other["accountID"], **auth, **version)
+    expect("unfollowGJUser.php", "1", **auth, **version, targetAccountID=other["accountID"])
+    expect("getGJFollowing.php", "0", **auth, **version)
+    expect("getGJNotifications.php", "#0:0:10", **auth, **version)
+    expect("reportGJContent.php", "1", **auth, **version, type=1, targetID=level, reasons="0")
+    status = call("getGJContentStatus.php", **version)
+    assert re.fullmatch(r"(?:[0-9]+,){4}[0-9]+", status), status
+    print("2.2091 registration sessions, timestamps, level leaderboards, follows, reports, and content status passed.")
+
+if args.restart:
+    subprocess.run(["docker", "compose", "restart", "gdps"], check=True)
+    for delay in range(15):
+        try:
+            with urlopen(root + "/healthz", timeout=2) as response:
+                if response.read() == b"ok\n":
+                    break
+        except OSError:
+            time.sleep(1)
+    else:
+        raise AssertionError("Server did not restart")
+    has("downloadGJLevel22.php", f":4:{payload}:", levelID=level)
+    expect("accounts/syncGJAccountNew.php", f"{save};{save};21;30;a;a", **auth)
+    print("Level and cloud save survived the Compose restart.")

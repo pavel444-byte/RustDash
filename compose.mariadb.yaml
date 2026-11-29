@@ -1,6 +1,16 @@
 services:
   gdps:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.php
+    image: rustdash:legacy
+    tmpfs:
+      - /tmp:mode=1777,size=96m
     environment:
+      GDPS_OPERATOR_PASSWORD: ${GDPS_OPERATOR_PASSWORD:-}
+      GDPS_DISCORD_ENABLED: ${GDPS_DISCORD_ENABLED:-0}
+      GDPS_DISCORD_SECRET: ${GDPS_DISCORD_SECRET:-}
+      GDPS_DISCORD_BOT_TOKEN: ${GDPS_DISCORD_BOT_TOKEN:-}
       GDPS_DB_DRIVER: mysql
       GDPS_DB_HOST: db
       GDPS_DB_NAME: geometrydash

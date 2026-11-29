@@ -100,10 +100,9 @@ if(!is_numeric($levelID)){
 			$desc = ExploitPatch::remove(base64_decode($desc));
 		}
 		//submitting data
-		if(file_exists("../../data/levels/$levelID")){
+		$levelstring = $result["levelString"];
+		if ($levelstring === "" && file_exists("../../data/levels/$levelID")) {
 			$levelstring = file_get_contents("../../data/levels/$levelID");
-		}else{
-			$levelstring = $result["levelString"];
 		}
 		if($gameVersion > 18){
 			if(substr($levelstring,0,3) == 'kS1'){

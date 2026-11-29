@@ -1,5 +1,9 @@
 *
 !Dockerfile
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**
 !docker/
 !docker/**
 !server/
