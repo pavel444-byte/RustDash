@@ -1,14 +1,12 @@
 #include "ServerUrl.hpp"
 #include "HubBrowser.hpp"
+#include "ServerManager.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCHttpClient.hpp>
 #include <Geode/modify/GManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
-#include <Geode/ui/GeodeUI.hpp>
-#include <Geode/ui/Popup.hpp>
 #include <Geode/utils/crypto.hpp>
-#include <Geode/utils/web.hpp>
 
 #include <atomic>
 
@@ -18,29 +16,24 @@ namespace {
     struct ServerProfile {
         std::string url;
         std::string savePrefix;
-        bool invalid = false;
     };
 
     ServerProfile const& profile() {
         static auto const selected = [] {
-            auto configured = Mod::get()->getSettingValue<std::string>("server-url");
-            if (configured.empty()) return ServerProfile{};
-
-            auto base = rustdash::normalizeServerUrl(configured);
-            if (!base) return ServerProfile{.invalid = true};
-
-            auto fingerprint = geode::sha256(*base).toString().substr(0, 24);
-            return ServerProfile{*base, "RustDash-" + fingerprint + "-"};
+            auto const& address = rustdash::runningServer();
+            if (address.empty()) return ServerProfile{};
+            auto fingerprint = geode::sha256(address).toString().substr(0, 24);
+            return ServerProfile{address, "RustDash-" + fingerprint + "-"};
         }();
         return selected;
     }
 
     std::atomic_flag accountSaveIsolated;
     std::atomic_flag levelSaveIsolated;
+}
 
-    bool saveProfileReady() {
-        return accountSaveIsolated.test() && levelSaveIsolated.test();
-    }
+bool rustdash::privateSaveReady() {
+    return accountSaveIsolated.test() && levelSaveIsolated.test();
 }
 
 class $modify(RustDashSaves, GManager) {
@@ -64,7 +57,7 @@ class $modify(RustDashRequests, CCHttpClient) {
         auto const& selected = profile();
         if (!selected.url.empty()) {
             if (auto endpoint = rustdash::databaseEndpoint(request->getUrl())) {
-                if (saveProfileReady()) {
+                if (rustdash::privateSaveReady()) {
                     auto target = selected.url;
                     target += *endpoint;
                     request->setUrl(target.c_str());
@@ -107,30 +100,5 @@ class $modify(RustDashMenu, MenuLayer) {
 
     void onHub(CCObject*) { showHubBrowser(); }
 
-    void onPrivateServer(CCObject*) {
-        auto const& selected = profile();
-        auto settings = [](FLAlertLayer*, bool edit) {
-            if (edit) geode::openSettingsPopup(Mod::get());
-        };
-        if (selected.invalid) {
-            geode::createQuickPopup("Private Server", "Enter a valid HTTPS or local HTTP server URL and restart the game.",
-                "Close", "Settings", settings);
-        } else if (selected.url.empty()) {
-            geode::createQuickPopup("Private Server", "Official server active. Set a server URL and restart to switch.",
-                "Close", "Settings", settings);
-        } else if (!saveProfileReady()) {
-            geode::createQuickPopup("Private Server", "The private save profile could not start.",
-                "Close", "Settings", settings);
-        } else {
-            geode::createQuickPopup("Private Server", "Active profile:\n" + selected.url,
-                "Register", "Settings", [](FLAlertLayer*, bool edit) {
-                    if (edit) {
-                        geode::openSettingsPopup(Mod::get());
-                    } else {
-                        auto url = profile().url + "tools/account/registerAccount.php";
-                        geode::utils::web::openLinkInBrowser(url);
-                    }
-                });
-        }
-    }
+    void onPrivateServer(CCObject*) { rustdash::showServerManager(); }
 };

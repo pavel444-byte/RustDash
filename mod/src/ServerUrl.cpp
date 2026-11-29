@@ -14,6 +14,12 @@ namespace {
         return isHostCharacter(c) || c == '/' || c == '_';
     }
 
+    std::string_view trim(std::string_view text) {
+        auto first = text.find_first_not_of(" \t\r\n");
+        if (first == text.npos) return {};
+        return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+    }
+
     bool isLocalHost(std::string_view host) {
         if (host == "localhost" || host == "[::1]" || host.ends_with(".local")) {
             return true;
@@ -42,11 +48,10 @@ namespace {
 }
 
 std::optional<std::string> rustdash::normalizeServerUrl(std::string_view input) {
-    auto first = input.find_first_not_of(" \t\r\n");
-    if (first == input.npos || input.size() > 240) {
+    input = trim(input);
+    if (input.empty() || input.size() > 240) {
         return std::nullopt;
     }
-    input = input.substr(first, input.find_last_not_of(" \t\r\n") - first + 1);
     auto secure = input.starts_with("https://");
     if (!secure && !input.starts_with("http://")) {
         return std::nullopt;
@@ -98,7 +103,27 @@ std::optional<std::string> rustdash::normalizeServerUrl(std::string_view input) 
     normalized += authority.substr(host.size());
     normalized += path;
     if (!normalized.ends_with('/')) normalized += '/';
+    if (normalized.size() > 240) return std::nullopt;
     return normalized;
+}
+
+std::optional<std::string> rustdash::normalizeServerInput(std::string_view input) {
+    input = trim(input);
+    if (input.empty() || input.size() > 240) return std::nullopt;
+    if (input.contains("://")) return normalizeServerUrl(input);
+
+    // Without a scheme, use HTTP only for local addresses.
+    if (auto local = normalizeServerUrl("http://" + std::string(input))) return local;
+    return normalizeServerUrl("https://" + std::string(input));
+}
+
+bool rustdash::sameServerAddress(std::string_view first, std::string_view second) {
+    // RustDash exposes both routes. Keep the selected spelling for existing save files.
+    auto isRustDash = [](std::string_view address) {
+        return address.starts_with(DefaultServerUrl) &&
+            (address == DefaultServerUrl || address.substr(DefaultServerUrl.size()) == "database/");
+    };
+    return first == second || (isRustDash(first) && isRustDash(second));
 }
 
 std::optional<std::string_view> rustdash::databaseEndpoint(std::string_view url) {

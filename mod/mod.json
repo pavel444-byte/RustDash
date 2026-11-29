@@ -6,11 +6,11 @@
     "mac": "2.2091",
     "ios": "2.2091"
   },
-  "version": "v1.1.0",
+  "version": "v1.2.0",
   "id": "pavel444-byte.rustdash",
   "name": "RustDash Private Server",
   "developer": "pavel444-byte",
-  "description": "Find a server on GDPS Hub or connect by URL. Each server gets its own local save profile.",
+  "description": "Save private servers, join by URL or from GDPS Hub, and switch between separate local save profiles.",
   "early-load": true,
   "tags": [
     "online",
@@ -20,12 +20,21 @@
     "source": "https://github.com/pavel444-byte/RustDash"
   },
   "settings": {
+    "server-actions": {
+      "name": "Private Servers",
+      "type": "button",
+      "buttons": {
+        "manage": "Manage Servers",
+        "logout": "Log Out of GDPS"
+      },
+      "description": "Manage saved servers, or restart on the official server."
+    },
     "server-url": {
-      "name": "Server URL",
+      "name": "Active Server URL",
       "type": "string",
       "default": "",
       "requires-restart": true,
-      "description": "Use https://your-server.example/database or http://127.0.0.1:8080/database. Leave blank to use the official server."
+      "description": "Advanced setting for the next restart. Use Manage Servers to paste or save an address. Leave blank to use the official server."
     }
   },
   "resources": {

@@ -4,6 +4,7 @@
 
 int main() {
     using rustdash::databaseEndpoint;
+    using rustdash::normalizeServerInput;
     using rustdash::normalizeServerUrl;
 
     assert(normalizeServerUrl(" https://My-GDPS.test/database/ ") == "https://my-gdps.test/database/");
@@ -15,6 +16,18 @@ int main() {
     assert(!normalizeServerUrl("https://my.test:99999/database"));
     assert(!normalizeServerUrl("https://my.test/database?token=1"));
     assert(!normalizeServerUrl("https://my.test/database/../"));
+    assert(normalizeServerInput(rustdash::DefaultServerUrl) == rustdash::DefaultServerUrl);
+    assert(normalizeServerInput(" 192.168.1.2:8080/database\r\n") == "http://192.168.1.2:8080/database/");
+    assert(normalizeServerInput("localhost:8080") == "http://localhost:8080/");
+    assert(normalizeServerInput("[::1]:8080") == "http://[::1]:8080/");
+    assert(normalizeServerInput("My-GDPS.test/database") == "https://my-gdps.test/database/");
+    assert(!normalizeServerInput("http://example.com/database"));
+    assert(!normalizeServerInput("host.test\nother.test"));
+    auto longUrl = std::string("https://test.local/") + std::string(221, 'a');
+    assert(longUrl.size() == 240);
+    assert(!normalizeServerUrl(longUrl));
+    assert(rustdash::sameServerAddress(rustdash::DefaultServerUrl, "https://rustdash-production.up.railway.app/database/"));
+    assert(!rustdash::sameServerAddress("https://other.test/", "https://other.test/database/"));
     assert(databaseEndpoint("https://www.boomlings.com/database/getGJLevels21.php") == "getGJLevels21.php");
     assert(databaseEndpoint("http://boomlings.com/database/accounts/loginGJAccount.php?x=1") == "accounts/loginGJAccount.php?x=1");
     assert(!databaseEndpoint("https://boomlings.com.example.test/database/getGJLevels21.php"));

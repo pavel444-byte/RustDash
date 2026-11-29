@@ -15,9 +15,10 @@ For a weekend or small private server, use the [free Railway deployment](docs/ho
 
 ### Connect with Geode
 
-1. Install [Geode 6.0.0](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) for Geometry Dash **2.2091** and the [RustDash 1.1.0 package](dist/rustdash.geode). The package contains Windows x64 and Android 32/64-bit builds.
-2. Open the **Hub** button on the main menu to search the public directory and select a server. The **Website** button opens GDPS Hub in your browser. To connect to your own unlisted server, set **Server URL** in the mod settings to its game API base URL.
-3. Restart Geometry Dash to apply the selection, then register or sign in with an account for that server. Each server gets separate local saves. Clear **Server URL** and restart to return to the official server.
+1. Install [Geode 6.0.0](https://github.com/geode-sdk/geode/releases/tag/v6.0.0) for Geometry Dash **2.2091** and the [RustDash 1.2.0 package](dist/rustdash.geode). The package contains Windows x64 and Android 32/64-bit builds.
+2. Open **GDPS** on the main menu. The RustDash address is prefilled and appears in the saved list. Use **Paste** and **Add** to save another address. **Edit** lets you rename, change an address, or remove a saved entry.
+3. Choose **Join** and confirm the restart. You can also join from **Hub** on the main menu. Create an account or sign in for that server. Each address gets separate local saves.
+4. Use **Log Out** in the manager or **Log Out of GDPS** in the mod settings to restart on the official server. You can rejoin the saved server and continue with the same private profile.
 
 The mod accepts HTTPS and local HTTP addresses. Server selection is local to your installation. Adding your server to the public directory requires listing it through [GDPS Hub](https://www.gdpshub.com/).
 

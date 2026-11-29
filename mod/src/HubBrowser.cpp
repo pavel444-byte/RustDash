@@ -1,4 +1,5 @@
 #include "HubBrowser.hpp"
+#include "ServerManager.hpp"
 #include "ServerUrl.hpp"
 
 #include <Geode/Geode.hpp>
@@ -173,21 +174,7 @@ namespace {
         void select(CCObject* sender) {
             auto index = static_cast<std::size_t>(sender->getTag());
             if (index >= listings.size()) return;
-            auto endpoint = listings[index].endpoint;
-            auto message = "Connect to this server after restarting?\n" + endpoint;
-            geode::createQuickPopup("Connect to GDPS", std::move(message), "Cancel", "Save Server",
-                [endpoint = std::move(endpoint)](FLAlertLayer*, bool confirmed) {
-                    if (!confirmed) return;
-                    auto* mod = Mod::get();
-                    auto previous = mod->getSettingValue<std::string>("server-url");
-                    mod->setSettingValue<std::string>("server-url", endpoint);
-                    if (!mod->saveData()) {
-                        mod->setSettingValue<std::string>("server-url", previous);
-                        FLAlertLayer::create("Server Not Saved", "Geode could not save the server selection.", "OK")->show();
-                        return;
-                    }
-                    FLAlertLayer::create("Server Saved", "Restart Geometry Dash to connect using a separate save profile.", "OK")->show();
-                });
+            rustdash::confirmServerJoin(listings[index].title, listings[index].endpoint);
         }
     };
 }
