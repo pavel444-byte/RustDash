@@ -71,7 +71,7 @@ std::optional<std::string> rustdash::normalizeServerUrl(std::string_view input) 
         hostLength = close + 1;
     } else {
         auto name = authority.substr(0, hostLength);
-        if (name.empty() || name.front() == '.' || name.back() == '.' ||
+        if (name.empty() || name.front() == '.' || name.back() == '.' || name.contains("..") ||
             !std::ranges::all_of(name, isHostCharacter)) {
             return std::nullopt;
         }
