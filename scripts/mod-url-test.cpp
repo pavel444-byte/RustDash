@@ -12,6 +12,8 @@ int main() {
     assert(normalizeServerUrl("http://192.168.1.2:8080") == "http://192.168.1.2:8080/");
     assert(normalizeServerUrl("http://[::1]:8080") == "http://[::1]:8080/");
     assert(!normalizeServerUrl("http://example.com/database"));
+    assert(!normalizeServerInput("games..local:8080"));
+    assert(normalizeServerInput("games.local:8080") == "http://games.local:8080/");
     assert(!normalizeServerUrl("https://other.test@localhost/database"));
     assert(!normalizeServerUrl("https://my.test:99999/database"));
     assert(!normalizeServerUrl("https://my.test/database?token=1"));
