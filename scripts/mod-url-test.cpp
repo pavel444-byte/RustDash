@@ -21,6 +21,12 @@ int main() {
     assert(normalizeServerInput(rustdash::DefaultServerUrl) == rustdash::DefaultServerUrl);
     assert(normalizeServerInput(" 192.168.1.2:8080/database\r\n") == "http://192.168.1.2:8080/database/");
     assert(normalizeServerInput("localhost:8080") == "http://localhost:8080/");
+    assert(!normalizeServerInput("127.0.0.256:8080"));
+    assert(!normalizeServerInput("127.0.0.01"));
+    assert(!normalizeServerUrl("https://256.0.0.1/"));
+    assert(normalizeServerInput("127.0.0.255:65535") == "http://127.0.0.255:65535/");
+    assert(normalizeServerInput("192.0.2.1") == "https://192.0.2.1/");
+    assert(normalizeServerInput("1.2.3.test") == "https://1.2.3.test/");
     assert(normalizeServerInput("[::1]:8080") == "http://[::1]:8080/");
     assert(normalizeServerInput("My-GDPS.test/database") == "https://my-gdps.test/database/");
     assert(!normalizeServerInput("http://example.com/database"));
