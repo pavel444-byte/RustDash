@@ -20,9 +20,15 @@ namespace {
         return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
     }
 
-    bool isLocalHost(std::string_view host) {
+    enum class HostKind { Local, Remote, Invalid };
+
+    HostKind classifyHost(std::string_view host) {
         if (host == "localhost" || host == "[::1]" || host.ends_with(".local")) {
-            return true;
+            return HostKind::Local;
+        }
+        // A malformed dotted quad must not fall through to HTTPS as a hostname.
+        if (host.find_first_not_of("0123456789.") != host.npos || std::ranges::count(host, '.') != 3) {
+            return HostKind::Remote;
         }
 
         std::array<unsigned, 4> octets{};
@@ -30,20 +36,18 @@ namespace {
             auto dot = host.find('.');
             auto part = host.substr(0, dot);
             if (part.empty() || (part.size() > 1 && part[0] == '0')) {
-                return false;
+                return HostKind::Invalid;
             }
             auto result = std::from_chars(part.data(), part.data() + part.size(), octet);
             if (result.ec != std::errc{} || result.ptr != part.data() + part.size() || octet > 255) {
-                return false;
+                return HostKind::Invalid;
             }
             host = dot == host.npos ? std::string_view{} : host.substr(dot + 1);
-            if ((dot == std::string_view::npos) != (&octet == &octets.back())) {
-                return false;
-            }
         }
-        return octets[0] == 127 || octets[0] == 10 ||
-               (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
-               (octets[0] == 192 && octets[1] == 168);
+        bool local = octets[0] == 127 || octets[0] == 10 ||
+                     (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
+                     (octets[0] == 192 && octets[1] == 168);
+        return local ? HostKind::Local : HostKind::Remote;
     }
 }
 
@@ -94,7 +98,8 @@ std::optional<std::string> rustdash::normalizeServerUrl(std::string_view input) 
     for (auto& c : host) {
         if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     }
-    if (!secure && !isLocalHost(host)) {
+    auto kind = classifyHost(host);
+    if (kind == HostKind::Invalid || (!secure && kind != HostKind::Local)) {
         return std::nullopt;
     }
 
